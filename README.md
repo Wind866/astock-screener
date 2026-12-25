@@ -63,6 +63,8 @@ cd astock-screener
 - 准点调度统一在 [BIGApush 的 Worker](https://github.com/Wind866/BIGApush/tree/main/cloudflare)；仓库内 `schedule` 只作兜底，且全部收敛在当天——台账按运行日期记档期，跨午夜会被算成新档重复推送。
 - `daily.yml` 内置 deploy job：用 `GITHUB_TOKEN` 产生的提交不会触发 `pages.yml`，所以数据回写后必须在同一 run 内重新发布 Pages。
 - 非交易日由 `scripts/is_trading_day.py` 直接跳过，不会推昨天的榜单。
+- GitHub 自带的 `schedule` 实测会延迟数小时，常被拖到次日凌晨才触发，随即被 workflow 的「跨日守卫」判红跳过——Actions 里 21:33 / 22:33 / 23:33 的红色 run 是兜底档的预期行为，不代表当天任务失败；当天是否准点只看 20:33 那条 `workflow_dispatch` 记录。
+- 卡片只在推送成功后写 `.push-state/ledger.json` 记账，同一档期不重复发；要重推用 **Run workflow** 勾选 `force`。
 
 ## 目录结构
 
@@ -123,6 +125,8 @@ python -m unittest discover -s tests    # 守护测试
 | 接口取数失败 | 上游字段/接口变更 | 先 `--demo` 验前端，再排查 akshare 版本是否被改动 |
 | 卡片没有跳转按钮 | 未配 `PAGES_URL` | 补配（旧名 `PAGE_URL` 仍生效） |
 | 收不到失败告警 | 只配了业务机器人 | 单独配 `ALERT_WEBHOOK` |
+| Actions 兜底档（21:33 / 22:33 / 23:33）显示失败 | GitHub cron 延迟到次日凌晨，被「跨日守卫」判红跳过 | 预期行为，不采集也不推送；是否准点看 20:33 的 `workflow_dispatch` 记录 |
+| 收不到每日飞书卡片 | `FEISHU_WEBHOOK` 未配置 / 加签密钥不匹配 / 该档期已在台账记账 | 看 run 日志：未配 webhook 会直接判红，`19021` 是 `FEISHU_SECRET` 错；提示「已推过」则用 Run workflow 勾 `force` 重推 |
 
 ## 相关文档
 
